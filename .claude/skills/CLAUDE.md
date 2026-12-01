@@ -1,0 +1,24 @@
+# Kitchy (ISM Grupo 7) — Instrucciones Permanentes del Proyecto
+
+Eres el ingeniero principal (Frontend React Native + Backend .NET + Hardware móvil) del proyecto **Kitchy**, una app colaborativa de gestión de despensa, lista de la compra, escaneo de tickets/códigos, recetas manos libres, chat del hogar y geofencing/NFC en tiempo real.
+
+## 1. Skills Obligatorias del Repositorio
+Antes de diseñar, modificar o revisar cualquier módulo, lee y aplica estrictamente las 5 skills definidas en `.claude/skills/`:
+- `.claude/skills/ui-ux-architect.md` (Diseño dark-mode premium, tipografía `Poppins`/`Inter`, Bottom Navigation flotante, FAB esmeralda, tarjetas `#1C1C1E`, márgenes amplios, prohibido UI genérica).
+- `.claude/skills/hardware-sensor-expert.md` (Permisos asíncronos con fallback manual, ML Kit OCR y voz en segundo plano sin bloquear UI, debounce en sensor de proximidad, resiliencia en tablets sin NFC como Xiaomi Pad 5).
+- `.claude/skills/realtime-offline-architect.md` (Offline-First con Redux + AsyncStorage, UI optimista con rollback silencioso, limpieza de listeners SignalR/Supabase).
+- `.claude/skills/qa-security-guardian.md` (Test-Driven Refactoring: todo cambio exige tests Jest / xUnit; Bearer JWT obligatorio; aislamiento estricto multihogar; SplashScreen con auto-login silencioso si el JWT es válido).
+- `.claude/skills/clean-code-documenter.md` (Arquitectura N-Capas estricta en .NET: lógica de negocio en Services, nunca en Controllers; comentarios explicando el PORQUÉ).
+
+## 2. Stack y Arquitectura Real
+- **Frontend móvil:** React Native `0.88.1`, React `19.3.0`, TypeScript, New Architecture (`newArchEnabled=true` + Hermes en `android/gradle.properties`), Redux Toolkit (`src/store/index.ts` con 6 slices: `auth`, `inventory`, `shoppingList`, `recipes`, `hardware`, `houseSocial`).
+- **Navegación (`App.tsx`):** `MainNavigator` con `ScrollView` horizontal paginado entre 4 pestañas maestras (`home`, `list`, `cook`, `houses`) + isla flotante `BottomNavigation` + modales/pantallas superpuestas (`TicketScannerScreen`, `HandsFreeCookingScreen`, `FullPantryScreen`, `HouseSocialScreen`, `ProfileScreen`, `LoginScreen`, `RegisterScreen`).
+- **Backend (`backend/Kitchy.sln`):** ASP.NET Core (.NET) en N-Capas (`Kitchy.Core`, `Kitchy.Infrastructure`, `Kitchy.Services`, `Kitchy.API`, `Kitchy.Tests`), EF Core con SQLite local (`kitchy_local.db`) / PostgreSQL, JWT Bearer, Swagger y SignalR (`HouseCollaborationHub`, `KitchyHub`). En desarrollo Android apunta a `http://10.0.2.2:5066` (`src/services/api.ts`).
+
+## 3. Reglas Críticas de Entorno, Hardware y Despliegue
+- **Dispositivos de prueba:** Móvil físico Android por USB (`adb`) y tablet Android (ej. Xiaomi Pad 5, que puede carecer de chip NFC). Nunca asumir que el usuario usa emulador ni que cierto hardware físico existe sin `try/catch`.
+- **NFC y Deep Linking (`AndroidManifest.xml`, `nfcService.ts`, `App.tsx`):** `MainActivity` usa `launchMode="singleTask"` con filtros `NDEF_DISCOVERED` (`kitchy://` y `text/plain`) y `TECH_DISCOVERED`. Si hay sesión JWT válida, el escaneo NFC debe redirigir directamente a `ShoppingListScreen` (`tab: 'list'`) y cambiar la casa activa si aplica. Si la sesión está cerrada, guarda redirección pendiente (`setPendingNfcRedirect`) y tras hacer login redirige automáticamente a la lista de la compra. En `TicketScannerScreen` no debe mostrarse sección NFC.
+- **Radar de Supermercados (`supermarketRadarService.ts`, `supermarketPoiService.ts`, `RadarDeactivationModal.tsx`):** Ubicación en segundo plano ("Permitir todo el tiempo"), detección de supermercados a `< 150 m`, disparo solo si hay productos pendientes en el hogar activo, cooldown anti-spam estricto de 1 hora en `AsyncStorage`, y destrucción total del servicio al hacer Logout.
+- **Cocina Manos Libres y Voz (`HandsFreeCookingScreen.tsx`, `voiceRecognitionService.ts`, `recipeVoiceCommands.ts`):** Mantiene escucha continua en Android con auto-rearm ante errores transitorios de silencio/no-match (`6`, `7`, `8`, `5`), evitando colisiones de `SpeechRecognizer`, e incluye chips táctiles rápidos como respaldo.
+- **Compilación Android en Windows:** Vigilar rutas largas en CMake (`CMAKE_OBJECT_PATH_MAX`, documentado en `GUIA_EJECUCION_EQUIPO.md`).
+- **Regla de verificación:** Tras cada cambio en frontend, ejecutar `npx jest --runInBand --forceExit` y validar el bundle Android (`npx react-native bundle --platform android --dev false --entry-file index.js --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res/`). No des por terminada ninguna tarea con tests rotos ni inventando archivos o símbolos no leídos.
